@@ -53,6 +53,10 @@ test("AgentRunSummary：bash/powershell 计数；read/edit/write 按路径去重
     others: 1,
     failed: 1,
     durationMs: 60_000,
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
   } satisfies AgentSummaryData);
 });
 
@@ -122,6 +126,48 @@ test("summaryMarkdown 整体加粗 / box 引用块", () => {
   ).toBe("");
 });
 
+test("summaryLine/summaryMarkdown：token 段显示发送总量、缓存命中与未命中、输出", () => {
+  const data: AgentSummaryData = {
+    commands: 1,
+    reads: 0,
+    edits: 0,
+    writes: 0,
+    others: 0,
+    failed: 0,
+    durationMs: 42_000,
+    input: 1_300,
+    output: 779,
+    cacheRead: 2_100,
+    cacheWrite: 0,
+  };
+  expect(summaryLine(data)).toBe(
+    "Ran 1 command · 42s · ↑3.4k (hit 2.1k miss 1.3k) ↓779",
+  );
+  expect(summaryMarkdown(data)).toBe(
+    "**Ran 1 command · 42s · ↑3.4k (hit 2.1k miss 1.3k) ↓779**",
+  );
+  // 缓存写入同样算未命中。
+  expect(summaryLine({ ...data, cacheWrite: 200 })).toBe(
+    "Ran 1 command · 42s · ↑3.6k (hit 2.1k miss 1.5k) ↓779",
+  );
+  // 无缓存时保持 ↑input ↓output。
+  expect(summaryLine({ ...data, cacheRead: 0 })).toBe(
+    "Ran 1 command · 42s · ↑1.3k ↓779",
+  );
+  // 旧 session 的条目没有 token 字段时按 0 处理。
+  expect(
+    summaryLine({
+      commands: 1,
+      reads: 0,
+      edits: 0,
+      writes: 0,
+      others: 0,
+      failed: 0,
+      durationMs: 42_000,
+    } as AgentSummaryData),
+  ).toBe("Ran 1 command · 42s");
+});
+
 test("bindAgentSummary 事件绑定：agent_start 重置、agent_end 回调", async () => {
   const handlers = new Map<string, Function>();
   const fakePi = {
@@ -166,7 +212,41 @@ test("bindAgentSummary 事件绑定：agent_start 重置、agent_end 回调", as
     others: 1,
     failed: 0,
     durationMs: calls[1].durationMs,
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
   });
+});
+
+test("bindAgentSummary：message_end 累计 token 用量，无工具的回合也输出摘要", async () => {
+  const handlers = new Map<string, Function>();
+  const fakePi = {
+    on: (event: string, handler: Function) => handlers.set(event, handler),
+  } as any;
+
+  const calls: AgentSummaryData[] = [];
+  bindAgentSummary(fakePi, (data) => calls.push(data));
+
+  await handlers.get("agent_start")!();
+  await handlers.get("message_end")!({
+    message: { role: "user", usage: { input: 99, output: 99 } },
+  });
+  await handlers.get("message_end")!({
+    message: {
+      role: "assistant",
+      usage: { input: 1_300, output: 400, cacheRead: 2_100, cacheWrite: 0 },
+    },
+  });
+  await handlers.get("agent_end")!();
+  expect(calls.length).toBe(1);
+  expect(calls[0]).toMatchObject({
+    input: 1_300,
+    output: 400,
+    cacheRead: 2_100,
+    cacheWrite: 0,
+  });
+  expect(summaryLine(calls[0])).toBe("↑3.4k (hit 2.1k miss 1.3k) ↓400");
 });
 
 test("agent-summary 注册 renderer，agent_end 输出引用块", async () => {

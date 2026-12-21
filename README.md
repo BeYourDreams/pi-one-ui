@@ -24,7 +24,7 @@ Header → Transcript → WorkingLine → Editor → Footer
 ```
 
 - **Header**：启动信息、Logo 和快捷键提示。
-- **Transcript**：对话内容区，包含用户消息、Assistant 消息、Thinking 思考过程、Tool 执行、Diff 对比、Markdown 及回合摘要。
+- **Transcript**：对话内容区，包含用户消息、Assistant 消息、Thinking 思考过程、Tool 执行、Diff 对比、Markdown 及回合摘要（含本回合发送总量、缓存命中/未命中与输出 token）。
 - **WorkingLine**：工作状态指示、Spinner、Token/思考时长统计、实时吞吐速率及回合摘要。
 - **Editor**：输入编辑器、补全建议、元数据展示及 Minimalist 极简样式（支持一键切换 Pi 原生）。
 - **Footer**：工作目录、Git 状态、运行时信息、Token/费用统计及扩展状态等。

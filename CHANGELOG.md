@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Pi's own renderer for the `codemode` tool. The polished tool card replaced it and rendered the tool name only, so the script and the running nested calls stayed invisible and expanding the card before the script finished showed nothing. The codemode card now shows the script preview, the live nested calls and the full script once the card is expanded, exactly like plain Pi.
+
+### Added
+
+- Report the token usage of the current turn in the Transcript turn summary. The summary now shows the tokens sent to the model, split into the cache hit and the cache miss (input plus cache write), next to the generated tokens, for example `↑3.4k (hit 2.1k miss 1.3k) ↓779`. Turns without cache tokens keep the previous `↑input ↓output` pair, and a turn that called no tool now gets a summary line as well.
+
 ## [0.9.2] - 2026-10-22
 
 ### Fixed

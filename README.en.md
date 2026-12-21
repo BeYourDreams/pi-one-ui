@@ -24,7 +24,7 @@ Header → Transcript → WorkingLine → Editor → Footer
 ```
 
 - **Header**: Startup information, logo, and shortcut hints.
-- **Transcript**: Conversation content area, including user messages, assistant messages, thinking blocks, tool calls, diffs, Markdown, and turn summaries.
+- **Transcript**: Conversation content area, including user messages, assistant messages, thinking blocks, tool calls, diffs, Markdown, and turn summaries (with the turn's sent tokens, cache hit/miss and generated tokens).
 - **WorkingLine**: Working state indicator, spinner, token/thought/elapsed statistics, live output throughput, and turn summaries.
 - **Editor**: Input editor, completion menu, metadata display, and the Minimalist style (with effortless toggle to Pi native).
 - **Footer**: Current directory, Git status, runtime info, token/cost tracking, and extension statuses.

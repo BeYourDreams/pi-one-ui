@@ -3,12 +3,13 @@
  *
  * 分类：bash / read / edit / write / other（精确工具名；MCP 风格名归 other）。
  * 计数：bash/powershell 按调用次数；read/edit/write 按非空 path/file_path 去重；other 按调用次数。
- * 失败单独累计；另记回合耗时。
+ * 失败单独累计；另记回合耗时与本回合的 token 用量（发送总量、缓存命中、缓存未命中、输出）。
  *
  * 呈现：`summaryLine` 纯文本，`summaryMarkdown` Markdown（可 box 引用块）。
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { formatCount } from "../../../shared/format.ts";
 import { formatDuration } from "../../../tools/format.ts";
 
 export { formatDuration };
@@ -25,6 +26,14 @@ export type AgentSummaryData = {
   others: number;
   failed: number;
   durationMs: number;
+  /** 本回合发送给模型的 token（未命中缓存的部分）。 */
+  input: number;
+  /** 本回合模型输出的 token。 */
+  output: number;
+  /** 本回合命中缓存的 token。 */
+  cacheRead: number;
+  /** 本回合写入缓存的 token（同样算未命中）。 */
+  cacheWrite: number;
 };
 
 export function classifyTool(toolName: string): AgentToolCategory {
@@ -38,6 +47,13 @@ export function classifyTool(toolName: string): AgentToolCategory {
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
+}
+
+/** token 用量累加：只接受非负有限数，溢出封顶。 */
+function addUsage(total: number, value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0)
+    return total;
+  return Math.min(Number.MAX_SAFE_INTEGER, total + value);
 }
 
 function toolPath(args?: Record<string, unknown> | null): string | undefined {
@@ -54,6 +70,10 @@ export class AgentRunSummary {
   writeFiles = new Set<string>();
   otherCount = 0;
   failedCount = 0;
+  input = 0;
+  output = 0;
+  cacheRead = 0;
+  cacheWrite = 0;
 
   readonly startedAt: number;
 
@@ -91,6 +111,26 @@ export class AgentRunSummary {
     if (isError) this.failedCount++;
   }
 
+  /** message_end 时调用；累计本回合 assistant 的 token 用量。 */
+  recordUsage(usage: unknown): void {
+    if (!usage || typeof usage !== "object") return;
+    const record = usage as Record<string, unknown>;
+    this.input = addUsage(this.input, record.input);
+    this.output = addUsage(this.output, record.output);
+    this.cacheRead = addUsage(this.cacheRead, record.cacheRead);
+    this.cacheWrite = addUsage(this.cacheWrite, record.cacheWrite);
+  }
+
+  /** 本回合是否统计到 token 用量。 */
+  hasUsage(): boolean {
+    return (
+      this.input > 0 ||
+      this.output > 0 ||
+      this.cacheRead > 0 ||
+      this.cacheWrite > 0
+    );
+  }
+
   snapshot(now = Date.now()): AgentSummaryData {
     return {
       commands: this.commandCount,
@@ -100,6 +140,10 @@ export class AgentRunSummary {
       others: this.otherCount,
       failed: this.failedCount,
       durationMs: now - this.startedAt,
+      input: this.input,
+      output: this.output,
+      cacheRead: this.cacheRead,
+      cacheWrite: this.cacheWrite,
     };
   }
 }
@@ -121,14 +165,36 @@ function summaryParts(data: AgentSummaryData): string[] {
   return parts;
 }
 
-/** 纯文本摘要行：句首大写 + 可选耗时。 */
+/**
+ * Token 段：发送总量（缓存命中 + 缓存未命中）与输出。
+ *
+ * 无缓存时保持 `↑input ↓output`；有缓存时拆成命中与未命中两份。
+ */
+function summaryTokens(data: AgentSummaryData): string {
+  const input = addUsage(0, data.input);
+  const output = addUsage(0, data.output);
+  const cacheRead = addUsage(0, data.cacheRead);
+  const cacheWrite = addUsage(0, data.cacheWrite);
+  if (input === 0 && output === 0 && cacheRead === 0 && cacheWrite === 0)
+    return "";
+  const tail = `↓${formatCount(output)}`;
+  if (cacheRead === 0 && cacheWrite === 0)
+    return `↑${formatCount(input)} ${tail}`;
+  // 缓存写入同样没有命中缓存，算作未命中。
+  const miss = addUsage(input, cacheWrite);
+  const sent = addUsage(cacheRead, miss);
+  return `↑${formatCount(sent)} (hit ${formatCount(cacheRead)} miss ${formatCount(miss)}) ${tail}`;
+}
+
+/** 纯文本摘要行：句首大写 + 可选耗时 + token 段。 */
 export function summaryLine(data: AgentSummaryData): string {
   const parts = summaryParts(data);
-  if (parts.length === 0) return "";
+  const tokens = summaryTokens(data);
+  if (parts.length === 0 && !tokens) return "";
   const text = parts.join(", ");
-  const capitalized = text[0].toUpperCase() + text.slice(1);
+  const capitalized = text ? text[0].toUpperCase() + text.slice(1) : "";
   const duration = formatDuration(data.durationMs);
-  return duration ? `${capitalized} · ${duration}` : capitalized;
+  return [capitalized, duration, tokens].filter(Boolean).join(" · ");
 }
 
 /**
@@ -142,7 +208,8 @@ export function summaryMarkdown(
   colors: { success: string; failed: string } = { success: "", failed: "" },
 ): string {
   const parts = summaryParts(data);
-  if (parts.length === 0) return "";
+  const tokens = summaryTokens(data);
+  if (parts.length === 0 && !tokens) return "";
   const capitalizeFirst = (part: string, first: boolean) => {
     const verb = part.match(/^[a-z]+/)?.[0] ?? "";
     return first && verb
@@ -161,7 +228,7 @@ export function summaryMarkdown(
     )
     .join(", ");
   const duration = formatDuration(data.durationMs);
-  const line = duration ? `${text} · ${duration}` : text;
+  const line = [text, duration, tokens].filter(Boolean).join(" · ");
   return box ? `> *${line}*` : `**${line}**`;
 }
 
@@ -169,7 +236,8 @@ export function summaryMarkdown(
  * 绑定 pi 事件到摘要统计：
  * - agent_start 重置
  * - tool_execution_start / end 累计
- * - agent_end 回调（toolCount < minToolCount 跳过）
+ * - message_end 累计本回合的 token 用量
+ * - agent_end 回调（工具数不足且没有 token 用量时跳过）
  */
 export function bindAgentSummary(
   pi: ExtensionAPI,
@@ -186,8 +254,14 @@ export function bindAgentSummary(
   pi.on("tool_execution_end", async (event) => {
     summary.recordToolResult(event.isError === true);
   });
+  pi.on("message_end", async (event) => {
+    const message = event.message;
+    if (message.role !== "assistant") return;
+    summary.recordUsage((message as { usage?: unknown }).usage);
+  });
   pi.on("agent_end", async () => {
-    if (summary.toolCount >= minToolCount) onSummary(summary.snapshot());
+    if (summary.toolCount >= minToolCount || summary.hasUsage())
+      onSummary(summary.snapshot());
   });
   return () => {
     summary = new AgentRunSummary();
