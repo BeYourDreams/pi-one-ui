@@ -55,8 +55,9 @@ import { showMoreHintText } from "./tool/show-more-hint.ts";
 const BRIGHT_GREEN = "\x1b[38;2;80;220;100m";
 const ANSI_FG_RESET = "\x1b[39m";
 
-// Preserve rich renderers owned by legacy Agent tools and modern pi-subagents.
-const DEDICATED_RENDERER_TOOLS = new Set(["Agent", "subagent"]);
+// Preserve rich renderers owned by legacy Agent tools, modern pi-subagents and
+// the codemode tool (its own renderer shows the script and the live nested calls).
+const DEDICATED_RENDERER_TOOLS = new Set(["Agent", "subagent", "codemode"]);
 
 export type DefaultModeHooks = {
   /** 本安装是否仍持有全局工具渲染补丁。 */
