@@ -3721,7 +3721,7 @@ describe("Pi docs compliance", () => {
       },
     });
     const state = createInitialState(emptyGitStatus());
-    state.tokenLabel = "↑100 ↓20 󰆼 80.0%";
+    state.tokenLabel = "↑1.0k ↓20 󰆼1.2k W300";
     state.cacheReadLabel = "R1.2k";
     state.cacheWriteLabel = "W300";
     state.costLabel = "$1.000";
@@ -3744,7 +3744,7 @@ describe("Pi docs compliance", () => {
     );
     const builtIn = createFooter()?.render(200).join("\n") ?? "";
     expect(builtIn).toContain("0.5%/200k (auto)");
-    expect(builtIn).toContain("↑100 ↓20 󰆼 80.0% R1.2k W300");
+    expect(builtIn).toContain("↑1.0k ↓20 󰆼1.2k W300");
     expect(builtIn).toContain("$1.000 (sub)");
 
     const customConfig = {
@@ -3759,7 +3759,7 @@ describe("Pi docs compliance", () => {
     });
     const custom = createFooter()?.render(200).join("\n") ?? "";
     expect(custom).toContain(
-      "↑100 ↓20 󰆼 80.0% R1.2k W300 $1.000 (sub) 0.5%/200k (auto)",
+      "↑1.0k ↓20 󰆼1.2k W300 R1.2k W300 $1.000 (sub) 0.5%/200k (auto)",
     );
     expect(custom.match(/R1\.2k/g)).toHaveLength(1);
 
@@ -3772,8 +3772,6 @@ describe("Pi docs compliance", () => {
       scheduleProjectRefresh() {},
     });
     const compact = createFooter()?.render(40).join("\n") ?? "";
-    expect(compact).not.toContain("R1.2k");
-    expect(compact).not.toContain("W300");
     expect(compact).not.toContain("(sub)");
     expect(compact).not.toContain("(auto)");
   });

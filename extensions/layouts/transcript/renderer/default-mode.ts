@@ -16,7 +16,7 @@ import {
   config,
   getToolDisplayConfig,
 } from "../../../app/config/renderer.ts";
-import { oneLine } from "../../../tools/format.ts";
+import { formatDuration, oneLine } from "../../../tools/format.ts";
 import {
   COMPONENT_TOOL_RENDER_MODE,
   GLOBAL_TOOL_RENDER_PATCH,
@@ -55,9 +55,8 @@ import { showMoreHintText } from "./tool/show-more-hint.ts";
 const BRIGHT_GREEN = "\x1b[38;2;80;220;100m";
 const ANSI_FG_RESET = "\x1b[39m";
 
-// Preserve rich renderers owned by legacy Agent tools, modern pi-subagents and
-// the codemode tool (its own renderer shows the script and the live nested calls).
-const DEDICATED_RENDERER_TOOLS = new Set(["Agent", "subagent", "codemode"]);
+// Preserve rich renderers owned by legacy Agent tools and modern pi-subagents.
+const DEDICATED_RENDERER_TOOLS = new Set(["Agent", "subagent"]);
 
 export type DefaultModeHooks = {
   /** 本安装是否仍持有全局工具渲染补丁。 */
@@ -269,7 +268,13 @@ function createPolishedTool(
       const isPending =
         visualState === "pending" ||
         (!visualState && (context?.isPartial || context?.executionStarted));
-      if (isPending && context?.executionStarted) scheduleAnimation(context);
+      if (isPending && context?.executionStarted) {
+        // 每条工具调用的计时从 executionStarted 开始；动画刷新同一时钟。
+        const state = (context.state ??= {});
+        if (typeof state.oneuiStartedAt !== "number")
+          state.oneuiStartedAt = Date.now();
+        scheduleAnimation(context);
+      }
       const rawIcon = isPending
         ? pendingIcon(toolName)
         : settledIcon(toolName, visualState);
@@ -283,12 +288,15 @@ function createPolishedTool(
         title: summaryTitle,
         variant: "default",
       });
-      const expanded = Boolean(context?.expanded);
+
       // 展开且仍在执行的卡展示完整命令；折叠卡与已结束的卡继续用截断摘要。
+      const expanded = Boolean(context?.expanded);
       const fullCallText =
         expanded && isPending
           ? `${toolCallSummary(toolName, args, { title: summaryTitle, variant: "default", fullInput: true }).main}${summary.detail}`
           : "";
+      const fullCallTitle = expanded && isPending ? summaryTitle : "";
+
       let writeStatsText = "";
       let writeStatsStyled = "";
       if (toolName === "write" && visualState === "success") {
@@ -308,17 +316,29 @@ function createPolishedTool(
       let cachedWidth: number | undefined;
       let cachedLine: string | undefined;
       let cachedLines: string[] | undefined;
+      let cachedElapsed = "";
       return {
         render(width: number) {
-          if (cachedLines !== undefined && cachedWidth === width)
+          // pending 的计时随动画帧刷新，宽度未变也要重绘。
+          const state = context?.state ?? {};
+          const elapsedMs = isPending
+            ? Date.now() - (state.oneuiStartedAt ?? Date.now())
+            : (state.oneuiElapsedMs ?? 0);
+          const elapsed = formatDuration(elapsedMs);
+          if (
+            cachedLines !== undefined &&
+            cachedWidth === width &&
+            cachedElapsed === elapsed
+          )
             return cachedLines;
+          cachedWidth = width;
+          cachedElapsed = elapsed;
           const viewportWidth = toolViewportWidth(width);
           // 展开态贴左（外层 Box 已 pad 1）；折叠 self-shell 保留 1 格前导空格
           const lead = expanded ? "" : " ";
-          cachedWidth = width;
           if (fullCallText) {
             // 完整文本按换行与视口宽度折行，续行对齐命令起始列
-            const prefix = `${lead}${icon} `;
+            const prefix = `${lead}${icon}${fullCallTitle ? ` ${theme.fg("toolTitle", fullCallTitle)}` : ""}${elapsed ? ` ${theme.fg("dim", elapsed)}` : ""} `;
             const indent = " ".repeat(visibleWidth(prefix));
             cachedLines = wrapTextWithAnsi(
               fullCallText,
@@ -332,13 +352,18 @@ function createPolishedTool(
             );
             return cachedLines;
           }
+          const elapsedText = elapsed ? ` ${elapsed}` : "";
           const callWidth = Math.max(
             0,
-            viewportWidth - visibleWidth(icon) - 1 - (expanded ? 0 : 1),
+            viewportWidth -
+              visibleWidth(icon) -
+              visibleWidth(elapsedText) -
+              1 -
+              (expanded ? 0 : 1),
           );
           const mainWidth = Math.max(0, callWidth - visibleWidth(extraText));
           // 纯文本先截断再着色（省略号不带 ANSI）；从头截断，与多 tool 一致
-          cachedLine = `${lead}${icon} ${theme.fg("toolTitle", headTruncateToWidth(summary.main, mainWidth))}${extraStyled}`;
+          cachedLine = `${lead}${icon}${theme.fg("dim", elapsedText)} ${theme.fg("toolTitle", headTruncateToWidth(summary.main, mainWidth))}${extraStyled}`;
           cachedLines = [truncateToWidth(cachedLine, viewportWidth, "")];
           return cachedLines;
         },
@@ -363,6 +388,13 @@ function createPolishedTool(
       }
 
       const isError = options?.isError || context?.isError;
+      if (
+        !options?.isPartial &&
+        typeof context?.state?.oneuiStartedAt === "number"
+      ) {
+        context.state.oneuiElapsedMs ??=
+          Date.now() - context.state.oneuiStartedAt;
+      }
       setToolVisualState(context, isError ? "error" : "success");
       const toolCallId = context?.toolCallId;
       if (shouldRenderRichDiff(config.mode, toolName, Boolean(isError))) {

@@ -76,17 +76,14 @@ function pendingCodemode(code: string): any {
   return component;
 }
 
-test("the codemode card keeps its own renderer and shows the script while running", () => {
+test("a pending codemode card shows one script summary line", () => {
   const { restore } = install();
   try {
-    const component = pendingCodemode(SCRIPT);
-    const collapsed = visibleLines(component).join("\n");
-    expect(collapsed).toContain("codemode");
-    expect(collapsed).toContain(
-      'const out = await tools.bash({ command: "ls -la" });',
-    );
-    // 正在执行的嵌套调用也直接可见。
-    expect(collapsed).toContain("bash");
+    const lines = visibleLines(pendingCodemode(SCRIPT));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Codemode const out = await tools.bash");
+    expect(lines[0]).toContain("(+1 lines)");
+    expect(lines[1]).toContain("Pending");
   } finally {
     restore();
   }

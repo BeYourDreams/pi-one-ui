@@ -735,13 +735,11 @@ export function installFooter(
         ]
           .filter(Boolean)
           .join(" ");
-        const builtInTokenLabel = [
-          renderThemeStyle(theme, config.colors.tokens, state.tokenLabel),
-          cacheReadLabel,
-          cacheWriteLabel,
-        ]
-          .filter(Boolean)
-          .join(" ");
+        const builtInTokenLabel = renderThemeStyle(
+          theme,
+          config.colors.tokens,
+          state.tokenLabel,
+        );
         const builtInCostLabel = [
           renderThemeStyle(theme, config.colors.cost, state.costLabel),
           subscriptionLabel,

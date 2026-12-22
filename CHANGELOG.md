@@ -8,11 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Keep Pi's own renderer for the `codemode` tool. The polished tool card replaced it and rendered the tool name only, so the script and the running nested calls stayed invisible and expanding the card before the script finished showed nothing. The codemode card now shows the script preview, the live nested calls and the full script once the card is expanded, exactly like plain Pi.
+- Give the `codemode` tool the same tool card as other tools: a one-line script summary (first code line plus a line count) instead of Pi's always-open script preview. The card can be expanded even while the script is pending to read the full script; the settled card keeps its output summary.
 
 ### Added
 
-- Report the token usage of the current turn in the Transcript turn summary. The summary now shows the tokens sent to the model, split into the cache hit and the cache miss (input plus cache write), next to the generated tokens, for example `↑3.4k (hit 2.1k miss 1.3k) ↓779`. Turns without cache tokens keep the previous `↑input ↓output` pair, and a turn that called no tool now gets a summary line as well.
+- Show a live elapsed timer on each pending tool card. The per-call clock starts when execution begins, refreshes with the loading animation, and freezes at the final duration when the call settles.
+- Show the session token totals in the footer: total tokens sent (input plus cache read and write), tokens generated, and the cache read/write counts, for example `↑9.8k ↓779 󰆼2.1k W1.3k`. The `cache_read`/`cache_write` template variables keep their independent behavior.
+- Report the token usage of the current turn in the Transcript turn summary.
 
 ## [0.9.2] - 2026-10-22
 

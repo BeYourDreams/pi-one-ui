@@ -111,6 +111,29 @@ export function toolCallSummary(
       detail: "",
     };
   }
+  if (name === "codemode") {
+    if (opts.fullInput) {
+      const code = clip(args.code);
+      return {
+        main: `code:
+${code
+  .split(/\r?\n/)
+  .map((line) => `  ${line}`)
+  .join("\n")}`,
+        detail: "",
+      };
+    }
+    const code: string = typeof args.code === "string" ? args.code.trim() : "";
+    const lines = code
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith("//"));
+    const preview = lines[0]
+      ? oneLine(lines[0], config.toolInputNameLength)
+      : "script";
+    const suffix = lines.length > 1 ? ` (+${lines.length - 1} lines)` : "";
+    return { main: `${title} ${preview}${suffix}`, detail: "" };
+  }
   if (name === "skill") return { main: value("run skill", "name"), detail: "" };
   if (name === "enterplanmode" || name === "enter_plan_mode") {
     return { main: `${title} enable read-only planning`, detail: "" };
