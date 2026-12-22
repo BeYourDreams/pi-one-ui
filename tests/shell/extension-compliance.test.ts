@@ -3721,7 +3721,7 @@ describe("Pi docs compliance", () => {
       },
     });
     const state = createInitialState(emptyGitStatus());
-    state.tokenLabel = "↑1.0k ↓20 󰆼1.2k W300";
+    state.tokenLabel = "↑1.0k ↓20 CH 99.3%";
     state.cacheReadLabel = "R1.2k";
     state.cacheWriteLabel = "W300";
     state.costLabel = "$1.000";
@@ -3744,7 +3744,7 @@ describe("Pi docs compliance", () => {
     );
     const builtIn = createFooter()?.render(200).join("\n") ?? "";
     expect(builtIn).toContain("0.5%/200k (auto)");
-    expect(builtIn).toContain("↑1.0k ↓20 󰆼1.2k W300");
+    expect(builtIn).toContain("↑1.0k ↓20 CH 99.3%");
     expect(builtIn).toContain("$1.000 (sub)");
 
     const customConfig = {
@@ -3759,7 +3759,7 @@ describe("Pi docs compliance", () => {
     });
     const custom = createFooter()?.render(200).join("\n") ?? "";
     expect(custom).toContain(
-      "↑1.0k ↓20 󰆼1.2k W300 R1.2k W300 $1.000 (sub) 0.5%/200k (auto)",
+      "↑1.0k ↓20 CH 99.3% R1.2k W300 $1.000 (sub) 0.5%/200k (auto)",
     );
     expect(custom.match(/R1\.2k/g)).toHaveLength(1);
 
@@ -4298,7 +4298,7 @@ describe("Pi docs compliance", () => {
       },
     });
     const state = createInitialState({ ...emptyGitStatus(), branch: "main" });
-    state.tokenLabel = "↑466k ↓54k 󰆼 99.3%";
+    state.tokenLabel = "↑466k ↓54k CH 99.3%";
     const fillToken = `\${fill}`;
     const left = "L".repeat(70);
     const middle = "M".repeat(20);
@@ -4328,7 +4328,7 @@ describe("Pi docs compliance", () => {
     expect(at47.join("\n")).toContain("project");
     expect(at47.join("\n")).toContain("responsive");
     expect(at47.join("\n")).toContain("main");
-    expect(at47.join("\n")).toContain("48.0%/200k | ↑466k ↓54k 󰆼 99.3%");
+    expect(at47.join("\n")).toContain("48.0%/200k | ↑466k ↓54k CH 99.3%");
     for (const [width, lines] of [
       [145, at145],
       [139, at139],
@@ -4382,7 +4382,7 @@ describe("Pi docs compliance", () => {
       },
     });
     const state = createInitialState(emptyGitStatus());
-    state.tokenLabel = "↑466k ↓54k 󰆼 99.3%";
+    state.tokenLabel = "↑466k ↓54k CH 99.3%";
     const config: PolishedTuiConfig = {
       ...defaultConfig,
       footerFormat: "X".repeat(100),

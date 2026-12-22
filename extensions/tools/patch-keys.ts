@@ -51,6 +51,9 @@ export const COMPONENT_TOOL_RENDER_MODE = Symbol.for(
 export const TOOL_EXPANDED_BACKGROUND_PATCH = Symbol.for(
   "pi-one-ui.tool-expanded-background-patch",
 );
+export const TOOL_UPDATE_RESULT_PATCH = Symbol.for(
+  "pi-one-ui.tool-update-result-patch",
+);
 
 // ── 工具 updateDisplay 跨 toggle 重建缓存 ──
 export const TOGGLE_RENDER_CACHE_PATCH = Symbol.for(

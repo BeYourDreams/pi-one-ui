@@ -76,7 +76,7 @@ export const NERD_DEFAULT_ICONS: IconGlyphs = {
   renamed: "»",
   deleted: "✘",
   typechanged: "T",
-  cacheHit: "󰆼",
+  cacheHit: "CH",
   rail: "│",
   username: "",
   time: "",

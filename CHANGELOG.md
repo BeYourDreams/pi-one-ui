@@ -9,12 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Give the `codemode` tool the same tool card as other tools: a one-line script summary (first code line plus a line count) instead of Pi's always-open script preview. The card can be expanded even while the script is pending to read the full script; the settled card keeps its output summary.
+- Restore the prompt cache hit rate in the footer token segment and use a readable `CH` label instead of a Nerd Font-only glyph.
 
 ### Added
 
 - Show a live elapsed timer on each pending tool card. The per-call clock starts when execution begins, refreshes with the loading animation, and freezes at the final duration when the call settles.
-- Show the session token totals in the footer: total tokens sent (input plus cache read and write), tokens generated, and the cache read/write counts, for example `↑9.8k ↓779 󰆼2.1k W1.3k`. The `cache_read`/`cache_write` template variables keep their independent behavior.
 - Report the token usage of the current turn in the Transcript turn summary.
+- Show the nested commands executed by a `codemode` script above its collapsed output summary, keep sub-second timers visible, and keep the same multiline layout when several codemode cards are grouped.
 
 ## [0.9.2] - 2026-10-22
 

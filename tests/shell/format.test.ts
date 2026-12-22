@@ -28,7 +28,7 @@ import {
   OS_PLATFORM_ICONS_NERD,
 } from "../../extensions/shared/icons";
 
-const cacheHitIcon = "󰆼";
+const cacheHitIcon = "CH";
 
 type TestUsage = {
   input?: unknown;
@@ -141,7 +141,7 @@ describe("usage formatting", () => {
     expect(buildCostLabel(totals)).toBe("$41.957");
   });
 
-  it("shows session upload, download and cache totals in the token label", () => {
+  it("shows the latest prompt cache hit rate in the token label", () => {
     const totals = {
       input: 100,
       output: 10,
@@ -152,7 +152,7 @@ describe("usage formatting", () => {
     };
     const tokenLabel = buildTokenLabel(totals, cacheHitIcon);
 
-    expect(tokenLabel).toBe("↑1.0k ↓10 󰆼800 W100");
+    expect(tokenLabel).toBe("↑100 ↓10 CH 80.0%");
   });
 
   it("uses custom and empty cache hit icons", () => {
@@ -165,8 +165,8 @@ describe("usage formatting", () => {
       cost: 1,
     };
 
-    expect(buildTokenLabel(totals, "CH")).toBe("↑1.0k ↓10 CH800 W100");
-    expect(buildTokenLabel(totals, "")).toBe("↑1.0k ↓10 R800 W100");
+    expect(buildTokenLabel(totals, "hit")).toBe("↑100 ↓10 hit 80.0%");
+    expect(buildTokenLabel(totals, "")).toBe("↑100 ↓10 80.0%");
   });
 
   it("uses the latest assistant message for prompt cache hit rate", () => {
@@ -179,7 +179,7 @@ describe("usage formatting", () => {
     expect(totals.cacheRead).toBe(1200);
     expect(totals.cacheWrite).toBe(500);
     expect(totals.latestCacheHitRate).toBe(30);
-    expect(buildTokenLabel(totals, cacheHitIcon)).toBe("↑2.0k ↓30 󰆼1.2k W500");
+    expect(buildTokenLabel(totals, cacheHitIcon)).toBe("↑300 ↓30 CH 30.0%");
   });
 
   it("aggregates assistant, tool-result LLM, compaction, and branch-summary usage", () => {
@@ -200,7 +200,7 @@ describe("usage formatting", () => {
       latestCacheHitRate: 62.5,
       cost: 1,
     });
-    expect(buildTokenLabel(totals, cacheHitIcon)).toBe("↑318 ↓20 󰆼180 W38");
+    expect(buildTokenLabel(totals, cacheHitIcon)).toBe("↑100 ↓20 CH 62.5%");
     expect(buildCostLabel(totals)).toBe("$1.000");
   });
 
@@ -316,7 +316,7 @@ describe("usage formatting", () => {
     expect(totals.latestCacheHitRate).toBeCloseTo(100 / 3);
     expect(Number.isFinite(totals.latestCacheHitRate ?? Number.NaN)).toBe(true);
     expect(buildTokenLabel(totals, cacheHitIcon)).toBe(
-      `↑1.797693134862316e+302M ↓1.797693134862316e+302M ${cacheHitIcon}1.797693134862316e+302M W1.797693134862316e+302M`,
+      `↑1.797693134862316e+302M ↓1.797693134862316e+302M ${cacheHitIcon} 33.3%`,
     );
     expect(buildCostLabel(totals)).toBe(`$${Number.MAX_VALUE.toFixed(3)}`);
     expect(buildTokenLabel(totals, cacheHitIcon)).not.toMatch(/Infinity|NaN/);

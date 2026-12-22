@@ -22,6 +22,7 @@ import {
   GLOBAL_TOOL_RENDER_PATCH,
   patchRegistry,
   TOOL_EXPANDED_BACKGROUND_PATCH,
+  TOOL_UPDATE_RESULT_PATCH,
 } from "../../../tools/patch-keys.ts";
 import { isToolCallHovered } from "./mouse/hover.ts";
 import { countWriteDiffStats } from "./tool/diff/diff-renderer.ts";
@@ -54,6 +55,50 @@ import { showMoreHintText } from "./tool/show-more-hint.ts";
 // 成功勾：亮绿 truecolor（与 message-display 一致）
 const BRIGHT_GREEN = "\x1b[38;2;80;220;100m";
 const ANSI_FG_RESET = "\x1b[39m";
+
+/** codemode calls are usually sub-second; omitting those timers hides them. */
+function formatCodemodeDuration(ms: number | undefined): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "";
+  return ms < 1000 ? `${Math.round(ms)}ms` : formatDuration(ms);
+}
+
+function codemodeWallTimeMs(text: string): number | undefined {
+  const match = text.match(/Wall time\s+([\d.]+)\s*seconds/i);
+  const seconds = match ? Number(match[1]) : Number.NaN;
+  return Number.isFinite(seconds) ? Math.round(seconds * 1000) : undefined;
+}
+
+/** One-line summary of the nested calls a codemode script actually executed. */
+function codemodeCallSummary(result: any, theme: any): string {
+  const calls = Array.isArray(result?.details?.calls)
+    ? result.details.calls
+    : [];
+  if (!calls.length) return "";
+  return calls
+    .map((call: any) => {
+      const status = String(call?.status ?? "running");
+      const color =
+        status === "ok"
+          ? "success"
+          : status === "error"
+            ? "error"
+            : status === "running"
+              ? "accent"
+              : "muted";
+      const icon =
+        status === "ok"
+          ? "✓"
+          : status === "error"
+            ? "✗"
+            : status === "running"
+              ? "…"
+              : "⊘";
+      const args = oneLine(call?.args, 60);
+      const duration = formatCodemodeDuration(call?.durationMs);
+      return `${theme.fg(color, icon)} ${theme.fg("toolTitle", String(call?.name ?? "tool"))}${args ? ` ${theme.fg("muted", args)}` : ""}${duration ? ` ${theme.fg("dim", duration)}` : ""}`;
+    })
+    .join(theme.fg("dim", " • "));
+}
 
 // Preserve rich renderers owned by legacy Agent tools and modern pi-subagents.
 const DEDICATED_RENDERER_TOOLS = new Set(["Agent", "subagent"]);
@@ -321,10 +366,16 @@ function createPolishedTool(
         render(width: number) {
           // pending 的计时随动画帧刷新，宽度未变也要重绘。
           const state = context?.state ?? {};
-          const elapsedMs = isPending
-            ? Date.now() - (state.oneuiStartedAt ?? Date.now())
-            : (state.oneuiElapsedMs ?? 0);
-          const elapsed = formatDuration(elapsedMs);
+          const elapsedMs =
+            typeof state.oneuiElapsedMs === "number"
+              ? state.oneuiElapsedMs
+              : isPending
+                ? Date.now() - (state.oneuiStartedAt ?? Date.now())
+                : 0;
+          const elapsed =
+            toolName === "codemode"
+              ? formatCodemodeDuration(elapsedMs)
+              : formatDuration(elapsedMs);
           if (
             cachedLines !== undefined &&
             cachedWidth === width &&
@@ -446,6 +497,10 @@ function createPolishedTool(
             : "Done";
       const expandable =
         !expanded && (tasks.length > 0 || hasExpandableDetail(text, args));
+      const callSummary =
+        toolName === "codemode" && !expanded
+          ? codemodeCallSummary(result, theme)
+          : "";
       const hintText = showMoreHintText();
       const hintPrefix = expandable ? theme.fg("dim", " • ") : "";
       const hint = expandable ? hintPrefix + theme.fg("dim", hintText) : "";
@@ -465,29 +520,43 @@ function createPolishedTool(
       }
       if (context?.state) context.state.oneuiIoView = undefined;
       let cachedWidth: number | undefined;
-      let cachedLine: string | undefined;
-      let cachedHoveredLine: string | undefined;
+      let cachedLines: string[] | undefined;
+      let cachedHoveredLines: string[] | undefined;
       return {
         render(width: number) {
-          if (cachedLine === undefined || cachedWidth !== width) {
+          if (cachedLines === undefined || cachedWidth !== width) {
             cachedWidth = width;
-            cachedLine = theme.fg(
-              isError ? "error" : "muted",
-              renderCollapsedToolResultToWidth(rendered, hint, width),
-            );
-            cachedHoveredLine = theme.fg(
-              isError ? "error" : "muted",
-              renderCollapsedToolResultToWidth(rendered, hoveredHint, width),
-            );
+            const color = isError ? "error" : "muted";
+            const summaryLine = callSummary
+              ? truncateToWidth(
+                  `   ↳ ${callSummary}`,
+                  toolViewportWidth(width),
+                  "",
+                )
+              : undefined;
+            cachedLines = [
+              ...(summaryLine ? [summaryLine] : []),
+              theme.fg(
+                color,
+                renderCollapsedToolResultToWidth(rendered, hint, width),
+              ),
+            ];
+            cachedHoveredLines = [
+              ...(summaryLine ? [summaryLine] : []),
+              theme.fg(
+                color,
+                renderCollapsedToolResultToWidth(rendered, hoveredHint, width),
+              ),
+            ];
           }
-          return [
-            isToolCallHovered(toolCallId) ? cachedHoveredLine! : cachedLine,
-          ];
+          return isToolCallHovered(toolCallId)
+            ? cachedHoveredLines!
+            : cachedLines!;
         },
         invalidate() {
           cachedWidth = undefined;
-          cachedLine = undefined;
-          cachedHoveredLine = undefined;
+          cachedLines = undefined;
+          cachedHoveredLines = undefined;
           context?.state?.oneuiExpandedIoView?.invalidate?.();
         },
       };
@@ -782,6 +851,47 @@ export function installToolExpandedBackground(): () => void {
   return patch.dispose;
 }
 
+type CodemodeWallTimePatch = {
+  active: boolean;
+  prototype: any;
+  downstream: (result: any, isPartial?: boolean) => void;
+  installed: (result: any, isPartial?: boolean) => void;
+};
+
+/** Capture the script's reported wall time before the call renderer paints. */
+function installCodemodeWallTimeCapture(): () => void {
+  const prototype = (ToolExecutionComponent as any).prototype;
+  const downstream = prototype.updateResult;
+  const patch: CodemodeWallTimePatch = {
+    active: true,
+    prototype,
+    downstream,
+    installed: function (this: any, result: any, isPartial = false) {
+      if (patch.active && !isPartial && String(this.toolName) === "codemode") {
+        const text = Array.isArray(result?.content)
+          ? result.content
+              .filter((item: any) => item?.type === "text")
+              .map((item: any) => String(item.text ?? ""))
+              .join("\n")
+          : "";
+        const wallTime = codemodeWallTimeMs(text);
+        if (wallTime !== undefined)
+          this.rendererState.oneuiElapsedMs = wallTime;
+      }
+      return downstream.call(this, result, isPartial);
+    },
+  };
+  prototype.updateResult = patch.installed;
+  patchRegistry.install(TOOL_UPDATE_RESULT_PATCH, patch);
+  return () => {
+    if (!patch.active) return;
+    patch.active = false;
+    if (prototype.updateResult === patch.installed)
+      prototype.updateResult = downstream;
+    patchRegistry.dispose(TOOL_UPDATE_RESULT_PATCH, patch);
+  };
+}
+
 /** 安装 default mode 全局工具渲染补丁（不含展开背景，见 installToolExpandedBackground）。 */
 export function installDefaultMode(
   writeExecutionMetadata: WriteExecutionMetadataStore,
@@ -789,6 +899,7 @@ export function installDefaultMode(
   const globalToolRendering = installGlobalToolRendering(
     writeExecutionMetadata,
   );
+  const disposeWallTimeCapture = installCodemodeWallTimeCapture();
   return {
     isOwner() {
       return (
@@ -797,6 +908,7 @@ export function installDefaultMode(
       );
     },
     shutdown() {
+      disposeWallTimeCapture();
       deactivateGlobalToolRendering(globalToolRendering);
     },
   };

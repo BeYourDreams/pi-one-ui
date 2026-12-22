@@ -157,7 +157,7 @@ describe("canonical config resolution", () => {
       },
     });
     expect(config.projectRefreshIntervalMs).toBe(30_000);
-    expect(config.icons.cacheHit).toBe("󰆼");
+    expect(config.icons.cacheHit).toBe("CH");
     expect(config.colors).toEqual(defaultConfig.colors);
     expect(defaultConfig.components).toEqual(config.components);
   });
@@ -707,7 +707,7 @@ describe("mergeConfig", () => {
   it("defaults project refresh polling to 30 seconds and Starship styles", () => {
     const config = mergeConfig({});
     expect(config.projectRefreshIntervalMs).toBe(30_000);
-    expect(config.icons.cacheHit).toBe("󰆼");
+    expect(config.icons.cacheHit).toBe("CH");
     expect(config.colors.gitBranch).toBe("bold syntaxKeyword");
     expect(config.colors.packageVersion).toBe("208");
     expect(config.colors.gitCommit).toBe("bold success");

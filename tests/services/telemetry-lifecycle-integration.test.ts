@@ -266,7 +266,7 @@ describe("telemetry lifecycle integration", () => {
     );
     await emit(handlers, "agent_end", harness.ctx);
     const final = rendered(footer);
-    expect(final).toContain("↑1.5k ↓5 󰆼1.2k W300");
+    expect(final).toContain("↑15 ↓5 CH 79.7%");
     expect(final).toContain("$0.000 (sub)");
     expect(final).toContain("10.0%/10k (auto)");
 

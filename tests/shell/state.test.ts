@@ -80,7 +80,7 @@ describe("syncState model label", () => {
       subscription: true,
       autoCompaction: true,
     });
-    expect(state.tokenLabel).toBe("↑1.6k ↓20 R1.2k W300");
+    expect(state.tokenLabel).toBe("↑100 ↓20 75.0%");
 
     syncState(state, makeCtx(model), "", {});
     expect(state).toMatchObject({

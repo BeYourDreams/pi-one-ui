@@ -518,6 +518,38 @@ export class ToolGroupComponent extends Container {
     return lines;
   }
 
+  /** Collapsed codemode rows keep the title, nested call summary and result summary. */
+  private renderCollapsedCodemodeChildBlock(
+    tool: any,
+    index: number,
+    total: number,
+    width: number,
+    theme: any,
+    fg: (color: string, text: string) => string,
+  ): string[] {
+    const toolStatus = status(tool);
+    const color = toolStatus === "pending" ? "accent" : toolStatus;
+    const branch = index === total - 1 ? "└" : "├";
+    const continuation = index === total - 1 ? "  " : "│ ";
+    const rendered = visibleLines(
+      tool.render(Math.max(1, width - 2)).map((line: unknown) => String(line)),
+    );
+    if (!rendered.length) return [];
+    return rendered.map((line, lineIndex) => {
+      const content =
+        lineIndex === 0
+          ? stripLeadingStatusIcon(line)
+              .replace(/^ +/, "")
+              .replace(/^((?:\x1b\[[0-?]*[ -/]*[@-~])*) +/, "$1")
+          : stripLeadingSpaces(line, 1);
+      const prefix =
+        lineIndex === 0
+          ? `${fg("dim", branch)} ${fg(color, statusIcon(toolStatus))} `
+          : fg("dim", continuation);
+      return truncateToWidth(prefix + content, width, "…");
+    });
+  }
+
   render(width: number): string[] {
     const cached = this.settledCacheHit(width);
     if (cached) {
@@ -566,6 +598,19 @@ export class ToolGroupComponent extends Container {
       if (this._expanded) {
         lines.push(
           ...this.renderExpandedChildBlock(
+            tool,
+            index,
+            total,
+            width,
+            theme,
+            fg,
+          ),
+        );
+        continue;
+      }
+      if (toolName(tool) === "codemode") {
+        lines.push(
+          ...this.renderCollapsedCodemodeChildBlock(
             tool,
             index,
             total,
