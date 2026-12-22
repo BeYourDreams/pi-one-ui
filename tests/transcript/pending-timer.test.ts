@@ -43,7 +43,7 @@ test("pending tool cards show a live elapsed timer", () => {
     c.markExecutionStarted();
     line(c);
     c.rendererState.oneuiStartedAt = Date.now() - 5000;
-    expect(line(c)).toContain("5s");
+    expect(line(c)).toMatch(/Bash 5s/);
     c.updateResult(
       { content: [{ type: "text", text: "done" }], isError: false },
       false,

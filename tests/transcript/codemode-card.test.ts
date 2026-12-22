@@ -113,7 +113,7 @@ test("a pending codemode card shows one script summary line", () => {
   try {
     const lines = visibleLines(pendingCodemode(SCRIPT));
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain("Codemode const out = await tools.bash");
+    expect(lines[0]).toMatch(/Codemode \d+ms const out = await tools\.bash/);
     expect(lines[0]).toContain("(+1 lines)");
     expect(lines[1]).toContain("Pending");
   } finally {

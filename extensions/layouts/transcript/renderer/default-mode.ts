@@ -403,18 +403,33 @@ function createPolishedTool(
             );
             return cachedLines;
           }
+          // 标题在前、计时紧随其后（与展开态一致）；其余摘要继续从头截断。
+          const titleAtStart =
+            summaryTitle && summary.main.startsWith(summaryTitle)
+              ? summaryTitle
+              : "";
+          const restMain = titleAtStart
+            ? summary.main.slice(titleAtStart.length).trimStart()
+            : summary.main;
           const elapsedText = elapsed ? ` ${elapsed}` : "";
-          const callWidth = Math.max(
+          const headPlain = `${lead}${icon}${titleAtStart ? ` ${titleAtStart}` : ""}${elapsedText}`;
+          const mainWidth = Math.max(
             0,
             viewportWidth -
-              visibleWidth(icon) -
-              visibleWidth(elapsedText) -
-              1 -
-              (expanded ? 0 : 1),
+              visibleWidth(headPlain) -
+              visibleWidth(extraText) -
+              1,
           );
-          const mainWidth = Math.max(0, callWidth - visibleWidth(extraText));
           // 纯文本先截断再着色（省略号不带 ANSI）；从头截断，与多 tool 一致
-          cachedLine = `${lead}${icon}${theme.fg("dim", elapsedText)} ${theme.fg("toolTitle", headTruncateToWidth(summary.main, mainWidth))}${extraStyled}`;
+          const truncatedMain = headTruncateToWidth(restMain, mainWidth);
+          // 无计时时整段标题一次着色，避免在标题与摘要之间插入 ANSI reset。
+          const styledMain = elapsedText
+            ? `${titleAtStart ? theme.fg("toolTitle", titleAtStart) : ""}${theme.fg("dim", elapsedText)}${truncatedMain ? ` ${theme.fg("toolTitle", truncatedMain)}` : ""}`
+            : theme.fg(
+                "toolTitle",
+                [titleAtStart, truncatedMain].filter(Boolean).join(" "),
+              );
+          cachedLine = `${lead}${icon}${styledMain ? ` ${styledMain}` : ""}${extraStyled}`;
           cachedLines = [truncateToWidth(cachedLine, viewportWidth, "")];
           return cachedLines;
         },
