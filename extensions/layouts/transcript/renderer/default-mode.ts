@@ -450,7 +450,24 @@ function createPolishedTool(
       if (options?.isPartial) {
         // 展开态贴左（Box 提供 1 格 pad）；折叠态保持 3 格对齐标题
         const pending = expanded ? "↳ Pending…" : "   ↳ Pending…";
-        return new Text(theme.fg("muted", pending), 0, 0);
+        const callSummary =
+          toolName === "codemode" && !expanded
+            ? codemodeCallSummary(result, theme)
+            : "";
+        if (!callSummary) return new Text(theme.fg("muted", pending), 0, 0);
+        return {
+          render(width: number) {
+            return [
+              truncateToWidth(
+                `   ↳ ${callSummary}`,
+                toolViewportWidth(width),
+                "",
+              ),
+              theme.fg("muted", pending),
+            ];
+          },
+          invalidate() {},
+        };
       }
 
       const isError = options?.isError || context?.isError;

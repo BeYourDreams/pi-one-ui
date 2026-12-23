@@ -46,7 +46,7 @@ export function stripBackgroundAnsi(line: string): string {
 /** 剥离行首状态图标（展开组内工具首行复用）。 */
 export function stripLeadingStatusIcon(line: string): string {
   return line.replace(
-    /^((?:\x1b\[[0-9;]*m|[ \t]|[├└│─])*)(?:\x1b\[[0-9;]*m)*(?:[✓✗●○■⬤•·])(?:\x1b\[[0-9;]*m)*\s+/,
+    /^((?:\x1b\[[0-9;]*m|[ \t]|[├└│─])*)(?:\x1b\[[0-9;]*m)*(?:[✓✗●○■⬤•·⠀-⣿])(?:\x1b\[[0-9;]*m)*\s+/,
     "$1",
   );
 }

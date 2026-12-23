@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Give the `codemode` tool the same tool card as other tools: a one-line script summary (first code line plus a line count) instead of Pi's always-open script preview. The card can be expanded even while the script is pending to read the full script; the settled card keeps its output summary.
+- Give the `codemode` tool the same tool card as other tools: a title-only script header (icon plus live timer) instead of Pi's always-open script preview or an inline command block. Pending cards reuse the settled nested-call summary with the loading icon and a Pending line; the card can be expanded while pending to read the full script; the settled card keeps its output summary.
 - Restore the prompt cache hit rate in the footer token segment and use a readable `CH` label instead of a Nerd Font-only glyph.
 
 ### Added

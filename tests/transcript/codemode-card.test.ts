@@ -108,14 +108,15 @@ function settledCodemode(code: string, id = "codemode-1"): any {
   return component;
 }
 
-test("a pending codemode card shows one script summary line", () => {
+test("a pending codemode card shows its timer, nested call and loading icon", () => {
   const { restore } = install();
   try {
     const lines = visibleLines(pendingCodemode(SCRIPT));
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/Codemode \d+ms const out = await tools\.bash/);
-    expect(lines[0]).toContain("(+1 lines)");
-    expect(lines[1]).toContain("Pending");
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toMatch(/[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] Codemode \d+ms$/);
+    expect(lines[0]).not.toContain("const out");
+    expect(lines[1]).toContain('bash {"command":"ls -la"} 5ms');
+    expect(lines[2]).toContain("Pending");
   } finally {
     restore();
   }
@@ -141,10 +142,35 @@ test("a settled codemode card shows its nested call above the output summary", (
   try {
     const lines = visibleLines(settledCodemode(SCRIPT));
     expect(lines).toHaveLength(3);
-    expect(lines[0]).toContain("350ms");
+    expect(lines[0]).toMatch(/✓ Codemode 350ms$/);
+    expect(lines[0]).not.toContain("const out");
     expect(lines[1]).toContain('bash {"command":"ls -la"} 5ms');
     expect(lines[2]).toContain("lines returned");
   } finally {
+    restore();
+  }
+});
+
+test("grouped pending codemode cards show one spinner and the nested call summary", () => {
+  const { restore } = install();
+  const grouping = installToolGrouping(() => true);
+  try {
+    const parent = new Container() as any;
+    parent.addChild(pendingCodemode(SCRIPT, "codemode-a"));
+    parent.addChild(pendingCodemode(SCRIPT, "codemode-b"));
+    const group = parent.children[0] as ToolGroupComponent;
+    const lines = visibleLines(group, 120);
+    expect(lines[0]).toMatch(/Codemode: 2 running/);
+    expect(lines.filter((line) => /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/.test(line))).toHaveLength(2);
+    expect(
+      lines.filter((line) => /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏].*[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/.test(line)),
+    ).toHaveLength(0);
+    expect(
+      lines.filter((line) => line.includes('bash {"command":"ls -la"} 5ms')),
+    ).toHaveLength(2);
+    expect(lines.filter((line) => line.includes("Pending"))).toHaveLength(2);
+  } finally {
+    grouping.shutdown();
     restore();
   }
 });
