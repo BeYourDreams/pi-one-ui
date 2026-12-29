@@ -1,0 +1,38 @@
+name: Sync Fork
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 每天 UTC 02:00 运行（可按需修改）
+  workflow_dispatch:        # 支持手动触发
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync upstream
+        run: |
+          # 添加或更新 upstream 远程
+          git remote add upstream https://github.com/kerolt/pi-one-ui 2>/dev/null || git remote set-url upstream https://github.com/kerolt/pi-one-ui
+
+          # 拉取上游默认分支（假设为 main，请按实际修改）
+          git fetch upstream main
+
+          # 切换到你的 Fork 默认分支（假设也是 main）
+          git checkout main
+
+          # 尝试合并上游，允许无冲突自动合并
+          git merge --no-edit upstream/main
+
+      - name: Push if no conflicts
+        run: |
+          # 只有在合并成功（无冲突）时才推送
+          git push origin main
