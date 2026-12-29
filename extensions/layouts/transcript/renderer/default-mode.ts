@@ -58,7 +58,7 @@ const ANSI_FG_RESET = "\x1b[39m";
 
 /** codemode calls are usually sub-second; omitting those timers hides them. */
 function formatCodemodeDuration(ms: number | undefined): string {
-  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "";
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "";
   return ms < 1000 ? `${Math.round(ms)}ms` : formatDuration(ms);
 }
 
@@ -370,7 +370,7 @@ function createPolishedTool(
             typeof state.oneuiElapsedMs === "number"
               ? state.oneuiElapsedMs
               : isPending
-                ? Date.now() - (state.oneuiStartedAt ?? Date.now())
+                ? Math.max(0, Date.now() - (state.oneuiStartedAt ?? Date.now()))
                 : 0;
           const elapsed =
             toolName === "codemode"
